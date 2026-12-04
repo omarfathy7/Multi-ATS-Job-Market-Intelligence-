@@ -18,15 +18,15 @@ COPY src ./src
 COPY scripts ./scripts
 
 RUN pip install --no-cache-dir \
-    fastapi>=0.115,<1.0 \
-    httpx>=0.27,<1.0 \
-    jinja2>=3.1,<4.0 \
-    lightgbm>=4.5,<5.0 \
-    pandas>=2.2,<3.0 \
-    pyarrow>=18.0,<25.0 \
-    rank-bm25>=0.2.2,<1.0 \
-    scikit-learn>=1.5,<2.0 \
-    uvicorn>=0.30,<1.0 \
+    "fastapi>=0.115,<1.0" \
+    "httpx>=0.27,<1.0" \
+    "jinja2>=3.1,<4.0" \
+    "lightgbm>=4.5,<5.0" \
+    "pandas>=2.2,<3.0" \
+    "pyarrow>=18.0,<25.0" \
+    "rank-bm25>=0.2.2,<1.0" \
+    "scikit-learn>=1.5,<2.0" \
+    "uvicorn>=0.30,<1.0" \
     && pip install --no-deps --no-cache-dir -e .
 
 RUN useradd --create-home --shell /bin/bash appuser \
