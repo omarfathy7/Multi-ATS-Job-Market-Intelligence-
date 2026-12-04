@@ -22,6 +22,7 @@ RUN pip install --no-cache-dir \
     "httpx>=0.27,<1.0" \
     "jinja2>=3.1,<4.0" \
     "lightgbm>=4.5,<5.0" \
+    "opentelemetry-api>=1.44.0,<1.46.0" \
     "pandas>=2.2,<3.0" \
     "pyarrow>=18.0,<25.0" \
     "rank-bm25>=0.2.2,<1.0" \
