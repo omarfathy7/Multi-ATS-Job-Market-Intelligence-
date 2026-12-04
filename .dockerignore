@@ -1,20 +1,37 @@
 .venv/
 venv/
 .git/
+.agents/
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
 .ruff_cache/
 .tmp/
+.tmp*/
 .cache/
+*.log
 .env
+.env.*
+!.env.example
 exampls/
+explanation/
 notebooks/
 tests/
 docs/
-data/raw/*.parquet
-data/processed/*.parquet
-data/processed/*.db
-models/*.joblib
-models/*.npz
+
+# Exclude raw/interim/heavy data, keeping only required SQLite DB & summary JSON
+data/raw/
+data/interim/
+data/processed/*
+!data/processed/jobs.db
+!data/processed/analytics_summary.json
+
+# Exclude training/benchmark intermediates, keeping only runtime model artifacts
+models/*
+!models/registry.json
+!models/salary_pipeline.joblib
+!models/level_pipeline.joblib
+!models/retrieval_index.npz
+!models/retrieval_vectorizer.joblib
+!models/retrieval_tfidf.npz
 

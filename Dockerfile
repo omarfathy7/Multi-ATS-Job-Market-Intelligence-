@@ -34,6 +34,21 @@ RUN useradd --create-home --shell /bin/bash appuser \
     && mkdir -p /app/data/raw /app/data/interim /app/data/processed /app/models \
     && chown -R appuser:appuser /app
 
+# Bake runtime warehouse and trained model artifacts for self-contained container deployment (e.g. Azure Container Apps)
+COPY --chown=appuser:appuser \
+    data/processed/jobs.db \
+    data/processed/analytics_summary.json \
+    ./data/processed/
+
+COPY --chown=appuser:appuser \
+    models/registry.json \
+    models/salary_pipeline.joblib \
+    models/level_pipeline.joblib \
+    models/retrieval_index.npz \
+    models/retrieval_vectorizer.joblib \
+    models/retrieval_tfidf.npz \
+    ./models/
+
 USER appuser
 
 EXPOSE 8000
