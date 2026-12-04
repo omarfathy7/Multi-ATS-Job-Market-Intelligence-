@@ -1,0 +1,457 @@
+{
+  "raw_rows": 112816,
+  "raw_columns": 47,
+  "processed_columns": 63,
+  "quarantined_columns_dropped": [
+    "bonus",
+    "equity",
+    "on_target_earnings",
+    "pay_frequency",
+    "salary_type",
+    "security_clearance",
+    "work_authorization_requirements"
+  ],
+  "exact_row_duplicates": 0,
+  "company_title_location_duplicates": 6693,
+  "company_title_duplicates": 29768,
+  "job_description_duplicates": 0,
+  "unique_companies": 13412,
+  "unique_ats_platforms": 23,
+  "raw_unique_countries": 540,
+  "clean_unique_countries": 457,
+  "us_postings_clean": 74093,
+  "us_state_populated_in_us": 71754,
+  "work_model_clean_counts": {
+    "On-site": 72675,
+    "None": 25700,
+    "Hybrid": 8885,
+    "Remote": 5556
+  },
+  "job_level_clean_counts": {
+    "None": 55406,
+    "Mid": 33717,
+    "Entry": 14594,
+    "Senior": 7284,
+    "Intern": 1029,
+    "Leadership": 786
+  },
+  "skills_audit": {
+    "rows_with_skills": 80250,
+    "parse_errors": 162,
+    "raw_unique_skills": 71877,
+    "canonical_unique_skills": 53460,
+    "top_15_canonical_skills": [
+      {
+        "skill": "Customer Service",
+        "count": 20419
+      },
+      {
+        "skill": "Communication",
+        "count": 14002
+      },
+      {
+        "skill": "Inventory Management",
+        "count": 7395
+      },
+      {
+        "skill": "Safety Compliance",
+        "count": 7252
+      },
+      {
+        "skill": "Team Leadership",
+        "count": 6338
+      },
+      {
+        "skill": "Team Collaboration",
+        "count": 6130
+      },
+      {
+        "skill": "Teamwork",
+        "count": 5638
+      },
+      {
+        "skill": "Problem Solving",
+        "count": 5344
+      },
+      {
+        "skill": "Documentation",
+        "count": 5194
+      },
+      {
+        "skill": "Data Analysis",
+        "count": 4407
+      },
+      {
+        "skill": "Microsoft Office",
+        "count": 4285
+      },
+      {
+        "skill": "Project Management",
+        "count": 4180
+      },
+      {
+        "skill": "Time Management",
+        "count": 3909
+      },
+      {
+        "skill": "Patient Care",
+        "count": 3802
+      },
+      {
+        "skill": "Cash Handling",
+        "count": 3555
+      }
+    ]
+  },
+  "json_list_parse_errors": {
+    "minimum_qualifications": 3431,
+    "preferred_qualifications": 2152,
+    "responsibilities": 234,
+    "benefits": 313
+  },
+  "salary_audit": {
+    "rows_with_any_salary": 52106,
+    "invalid_nonpositive_or_inverted": 498,
+    "clean_usd_yearly_rows": 17294,
+    "clean_usd_hourly_rows": 26723,
+    "clean_usd_total_rows": 44017,
+    "clean_usd_unique_companies": 7347,
+    "clean_usd_us_state_rows": 37734,
+    "annual_usd_quantiles": {
+      "0.05": 32416.8,
+      "0.25": 41600.0,
+      "0.5": 57000.0,
+      "0.75": 97520.8,
+      "0.95": 185000.0
+    },
+    "disclosure_bias_by_country": {
+      "United States": {
+        "count": 74093,
+        "salary_rate_pct": 55.97
+      },
+      "United Kingdom": {
+        "count": 5916,
+        "salary_rate_pct": 21.2
+      },
+      "Canada": {
+        "count": 4923,
+        "salary_rate_pct": 64.01
+      },
+      "India": {
+        "count": 4209,
+        "salary_rate_pct": 1.26
+      },
+      "France": {
+        "count": 2107,
+        "salary_rate_pct": 36.17
+      },
+      "Australia": {
+        "count": 867,
+        "salary_rate_pct": 16.03
+      },
+      "Mexico": {
+        "count": 799,
+        "salary_rate_pct": 4.63
+      },
+      "Germany": {
+        "count": 728,
+        "salary_rate_pct": 17.99
+      },
+      "Netherlands": {
+        "count": 490,
+        "salary_rate_pct": 36.53
+      },
+      "Spain": {
+        "count": 400,
+        "salary_rate_pct": 10.5
+      }
+    },
+    "disclosure_bias_by_ats": {
+      "Workday": {
+        "count": 40378,
+        "salary_rate_pct": 47.85
+      },
+      "Oracle Cloud Recruiting": {
+        "count": 13805,
+        "salary_rate_pct": 19.75
+      },
+      "SmartRecruiters": {
+        "count": 13284,
+        "salary_rate_pct": 34.2
+      },
+      "iCIMS": {
+        "count": 11828,
+        "salary_rate_pct": 63.65
+      },
+      "Unknown": {
+        "count": 8553,
+        "salary_rate_pct": 44.14
+      },
+      "Greenhouse": {
+        "count": 4730,
+        "salary_rate_pct": 58.6
+      },
+      "Paylocity": {
+        "count": 3784,
+        "salary_rate_pct": 59.91
+      },
+      "Paycom": {
+        "count": 3134,
+        "salary_rate_pct": 61.39
+      },
+      "Workable": {
+        "count": 2325,
+        "salary_rate_pct": 28.47
+      },
+      "UKG/UltiPro": {
+        "count": 2231,
+        "salary_rate_pct": 53.47
+      },
+      "GovernmentJobs": {
+        "count": 2215,
+        "salary_rate_pct": 95.12
+      },
+      "Lever": {
+        "count": 1084,
+        "salary_rate_pct": 52.31
+      }
+    }
+  },
+  "column_missingness": {
+    "title": {
+      "non_null": 112816,
+      "null_pct": 0.0,
+      "nunique": 71808
+    },
+    "normalized_title": {
+      "non_null": 112815,
+      "null_pct": 0.0,
+      "nunique": 58171
+    },
+    "company_name": {
+      "non_null": 112816,
+      "null_pct": 0.0,
+      "nunique": 13412
+    },
+    "ats_name": {
+      "non_null": 104263,
+      "null_pct": 7.58,
+      "nunique": 23
+    },
+    "industry": {
+      "non_null": 7358,
+      "null_pct": 93.48,
+      "nunique": 1176
+    },
+    "function": {
+      "non_null": 7682,
+      "null_pct": 93.19,
+      "nunique": 1548
+    },
+    "occupational_category": {
+      "non_null": 2183,
+      "null_pct": 98.06,
+      "nunique": 780
+    },
+    "employment_type": {
+      "non_null": 111344,
+      "null_pct": 1.3,
+      "nunique": 52
+    },
+    "work_model": {
+      "non_null": 87117,
+      "null_pct": 22.78,
+      "nunique": 8
+    },
+    "schedule": {
+      "non_null": 33157,
+      "null_pct": 70.61,
+      "nunique": 5952
+    },
+    "shift": {
+      "non_null": 13381,
+      "null_pct": 88.14,
+      "nunique": 579
+    },
+    "experience_level": {
+      "non_null": 65095,
+      "null_pct": 42.3,
+      "nunique": 55
+    },
+    "job_level_normalized": {
+      "non_null": 57410,
+      "null_pct": 49.11,
+      "nunique": 15
+    },
+    "years_experience_numeric": {
+      "non_null": 245,
+      "null_pct": 99.78,
+      "nunique": 12
+    },
+    "education_level": {
+      "non_null": 10087,
+      "null_pct": 91.06,
+      "nunique": 3561
+    },
+    "skills_required": {
+      "non_null": 80412,
+      "null_pct": 28.72,
+      "nunique": 78098
+    },
+    "minimum_qualifications": {
+      "non_null": 87906,
+      "null_pct": 22.08,
+      "nunique": 80258
+    },
+    "preferred_qualifications": {
+      "non_null": 28480,
+      "null_pct": 74.76,
+      "nunique": 26115
+    },
+    "responsibilities": {
+      "non_null": 90771,
+      "null_pct": 19.54,
+      "nunique": 89338
+    },
+    "certifications": {
+      "non_null": 6564,
+      "null_pct": 94.18,
+      "nunique": 4225
+    },
+    "languages_required": {
+      "non_null": 8079,
+      "null_pct": 92.84,
+      "nunique": 377
+    },
+    "salary_min": {
+      "non_null": 51829,
+      "null_pct": 54.06,
+      "nunique": 8000
+    },
+    "salary_max": {
+      "non_null": 47162,
+      "null_pct": 58.2,
+      "nunique": 8805
+    },
+    "salary_currency": {
+      "non_null": 53909,
+      "null_pct": 52.22,
+      "nunique": 40
+    },
+    "salary_rate_unit": {
+      "non_null": 52307,
+      "null_pct": 53.64,
+      "nunique": 52
+    },
+    "salary_type": {
+      "non_null": 3343,
+      "null_pct": 97.04,
+      "nunique": 831
+    },
+    "pay_frequency": {
+      "non_null": 765,
+      "null_pct": 99.32,
+      "nunique": 683
+    },
+    "bonus": {
+      "non_null": 5585,
+      "null_pct": 95.05,
+      "nunique": 3565
+    },
+    "equity": {
+      "non_null": 2138,
+      "null_pct": 98.1,
+      "nunique": 1837
+    },
+    "on_target_earnings": {
+      "non_null": 1212,
+      "null_pct": 98.93,
+      "nunique": 1175
+    },
+    "benefits": {
+      "non_null": 73485,
+      "null_pct": 34.86,
+      "nunique": 56624
+    },
+    "city": {
+      "non_null": 106582,
+      "null_pct": 5.53,
+      "nunique": 14474
+    },
+    "country": {
+      "non_null": 103467,
+      "null_pct": 8.29,
+      "nunique": 540
+    },
+    "location_resolved": {
+      "non_null": 106582,
+      "null_pct": 5.53,
+      "nunique": 34118
+    },
+    "locations": {
+      "non_null": 106815,
+      "null_pct": 5.32,
+      "nunique": 37695
+    },
+    "remote_eligibility_regions": {
+      "non_null": 36060,
+      "null_pct": 68.04,
+      "nunique": 205
+    },
+    "latitude": {
+      "non_null": 106582,
+      "null_pct": 5.53,
+      "nunique": 19376
+    },
+    "longitude": {
+      "non_null": 106582,
+      "null_pct": 5.53,
+      "nunique": 19378
+    },
+    "visa_sponsorship_available": {
+      "non_null": 4492,
+      "null_pct": 96.02,
+      "nunique": 338
+    },
+    "work_authorization_requirements": {
+      "non_null": 1271,
+      "null_pct": 98.87,
+      "nunique": 231
+    },
+    "security_clearance": {
+      "non_null": 2144,
+      "null_pct": 98.1,
+      "nunique": 1023
+    },
+    "relocation_assistance": {
+      "non_null": 108615,
+      "null_pct": 3.72,
+      "nunique": 99
+    },
+    "travel_required": {
+      "non_null": 108777,
+      "null_pct": 3.58,
+      "nunique": 772
+    },
+    "travel_percentage": {
+      "non_null": 107803,
+      "null_pct": 4.44,
+      "nunique": 19
+    },
+    "date_posted": {
+      "non_null": 21828,
+      "null_pct": 80.65,
+      "nunique": 482
+    },
+    "closing_date": {
+      "non_null": 16658,
+      "null_pct": 85.23,
+      "nunique": 561
+    },
+    "job_description": {
+      "non_null": 112816,
+      "null_pct": 0.0,
+      "nunique": 112816
+    }
+  }
+}

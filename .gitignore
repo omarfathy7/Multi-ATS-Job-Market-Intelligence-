@@ -1,0 +1,62 @@
+# Python & environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.tmp/
+.tmp*/
+.cache/
+*.log
+*.tmp
+*.bak
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
+
+# Local read-only reference notebooks & course labs
+exampls/
+
+# Large raw/interim/processed data & binary model artifacts (keep .gitkeep & lightweight reports)
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/source_metadata.json
+data/interim/*
+!data/interim/.gitkeep
+!data/interim/data_audit.json
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/analytics_summary.json
+*.parquet
+*.parquet.part
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+models/*.joblib
+models/*.npz
+models/*.pkl
+models/*.pt
+models/*.bin
+models/*.h5
+!models/.gitkeep
+!models/registry.json
+!models/final_benchmark.json
+!models/clustering_followup_dev.json
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+

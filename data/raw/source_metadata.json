@@ -1,0 +1,211 @@
+{
+  "repo_id": "NextGig-Rocks/global-job-postings-multi-ats",
+  "revision": "fc9787e07b2a9b5f11a470c503c36e854abd6378",
+  "filename": "nextgig_jobs_2026-06.parquet",
+  "download_url": "https://huggingface.co/datasets/NextGig-Rocks/global-job-postings-multi-ats/resolve/fc9787e07b2a9b5f11a470c503c36e854abd6378/nextgig_jobs_2026-06.parquet",
+  "license": "CC BY 4.0",
+  "attribution": "NextGig (https://www.nextgig.rocks)",
+  "snapshot_label": "June 2026 Multi-ATS Snapshot",
+  "acquired_at_utc": "2026-12-04T11:00:31.883910+00:00",
+  "file_bytes": 39789167,
+  "sha256": "b80c4d541eec3649c5b8d0143a11ddbc9a60691e1c27f6d574b501d4c9ff3f14",
+  "num_rows": 112816,
+  "num_columns": 47,
+  "num_row_groups": 1,
+  "columns": [
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "normalized_title",
+      "type": "string"
+    },
+    {
+      "name": "company_name",
+      "type": "string"
+    },
+    {
+      "name": "ats_name",
+      "type": "string"
+    },
+    {
+      "name": "industry",
+      "type": "string"
+    },
+    {
+      "name": "function",
+      "type": "string"
+    },
+    {
+      "name": "occupational_category",
+      "type": "string"
+    },
+    {
+      "name": "employment_type",
+      "type": "string"
+    },
+    {
+      "name": "work_model",
+      "type": "string"
+    },
+    {
+      "name": "schedule",
+      "type": "string"
+    },
+    {
+      "name": "shift",
+      "type": "string"
+    },
+    {
+      "name": "experience_level",
+      "type": "string"
+    },
+    {
+      "name": "job_level_normalized",
+      "type": "string"
+    },
+    {
+      "name": "years_experience_numeric",
+      "type": "double"
+    },
+    {
+      "name": "education_level",
+      "type": "string"
+    },
+    {
+      "name": "skills_required",
+      "type": "string"
+    },
+    {
+      "name": "minimum_qualifications",
+      "type": "string"
+    },
+    {
+      "name": "preferred_qualifications",
+      "type": "string"
+    },
+    {
+      "name": "responsibilities",
+      "type": "string"
+    },
+    {
+      "name": "certifications",
+      "type": "string"
+    },
+    {
+      "name": "languages_required",
+      "type": "string"
+    },
+    {
+      "name": "salary_min",
+      "type": "double"
+    },
+    {
+      "name": "salary_max",
+      "type": "double"
+    },
+    {
+      "name": "salary_currency",
+      "type": "string"
+    },
+    {
+      "name": "salary_rate_unit",
+      "type": "string"
+    },
+    {
+      "name": "salary_type",
+      "type": "string"
+    },
+    {
+      "name": "pay_frequency",
+      "type": "string"
+    },
+    {
+      "name": "bonus",
+      "type": "string"
+    },
+    {
+      "name": "equity",
+      "type": "string"
+    },
+    {
+      "name": "on_target_earnings",
+      "type": "string"
+    },
+    {
+      "name": "benefits",
+      "type": "string"
+    },
+    {
+      "name": "city",
+      "type": "string"
+    },
+    {
+      "name": "country",
+      "type": "string"
+    },
+    {
+      "name": "location_resolved",
+      "type": "string"
+    },
+    {
+      "name": "locations",
+      "type": "string"
+    },
+    {
+      "name": "remote_eligibility_regions",
+      "type": "string"
+    },
+    {
+      "name": "latitude",
+      "type": "double"
+    },
+    {
+      "name": "longitude",
+      "type": "double"
+    },
+    {
+      "name": "visa_sponsorship_available",
+      "type": "string"
+    },
+    {
+      "name": "work_authorization_requirements",
+      "type": "string"
+    },
+    {
+      "name": "security_clearance",
+      "type": "string"
+    },
+    {
+      "name": "relocation_assistance",
+      "type": "string"
+    },
+    {
+      "name": "travel_required",
+      "type": "string"
+    },
+    {
+      "name": "travel_percentage",
+      "type": "double"
+    },
+    {
+      "name": "date_posted",
+      "type": "string"
+    },
+    {
+      "name": "closing_date",
+      "type": "string"
+    },
+    {
+      "name": "job_description",
+      "type": "string"
+    }
+  ],
+  "hf_api_snapshot": {
+    "api_id": "NextGig-Rocks/global-job-postings-multi-ats",
+    "latest_sha_seen": "fc9787e07b2a9b5f11a470c503c36e854abd6378",
+    "last_modified": "2026-06-06T23:49:32.000Z",
+    "downloads": 540
+  }
+}

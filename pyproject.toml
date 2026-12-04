@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "job-intel"
+version = "0.1.0"
+description = "Multi-ATS Job Market Intelligence Platform — end-to-end academic ML & analytics application"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "httpx>=0.27,<1.0",
+    "jinja2>=3.1,<4.0",
+    "lightgbm>=4.5,<5.0",
+    "matplotlib>=3.9,<4.0",
+    "pandas>=2.2,<3.0",
+    "pyarrow>=18.0,<25.0",
+    "rank-bm25>=0.2.2,<1.0",
+    "scikit-learn>=1.5,<2.0",
+    "seaborn>=0.13,<1.0",
+    "uvicorn>=0.30,<1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ipykernel>=6.29,<8.0",
+    "nbclient>=0.10,<1.0",
+    "nbformat>=5.10,<6.0",
+    "pytest>=8.3,<10.0",
+    "ruff>=0.8,<1.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "scripts", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]
+ignore = ["E501"]
+

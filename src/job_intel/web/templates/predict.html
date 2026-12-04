@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>ML Compensation &amp; Seniority Predictor + Model Evaluation</h1>
+  <p>Run live inference using persisted scikit-learn/LightGBM pipelines and inspect verified company-grouped CV &amp; held-out test metrics.</p>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Interactive Posting Estimator</h2>
+    <p class="panel-sub">Predicts both expected Annualized USD Compensation (clean US/USD scope) and Seniority Tier.</p>
+    <form id="pred-form">
+      <div class="field" style="margin-bottom:0.7rem;">
+        <label for="pr-title">Job Title</label>
+        <input type="text" id="pr-title" required value="Senior Machine Learning Engineer">
+      </div>
+      <div class="field" style="margin-bottom:0.7rem;">
+        <label for="pr-skills">Required Skills (comma-separated)</label>
+        <input type="text" id="pr-skills" value="Python, SQL, LightGBM, Docker, AWS">
+      </div>
+      <div class="field" style="margin-bottom:0.7rem;">
+        <label for="pr-desc">Role Summary / Qualifications</label>
+        <textarea id="pr-desc" rows="3">Design and deploy scalable machine learning pipelines and REST APIs in production.</textarea>
+      </div>
+      <div class="toolbar" style="padding:0;border:none;margin-bottom:0.85rem;">
+        <div class="field">
+          <label for="pr-wm">Work Model</label>
+          <select id="pr-wm">
+            <option value="Remote">Remote</option>
+            <option value="Hybrid" selected>Hybrid</option>
+            <option value="On-site">On-site</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pr-lvl">Assumed Level (Salary Input)</label>
+          <select id="pr-lvl">
+            <option value="">Unspecified</option>
+            <option value="Intern">Intern</option>
+            <option value="Entry">Entry</option>
+            <option value="Mid">Mid</option>
+            <option value="Senior" selected>Senior</option>
+            <option value="Leadership">Leadership</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pr-state">US State (2-letter)</label>
+          <input type="text" id="pr-state" maxlength="2" value="CA" placeholder="e.g. CA, NY, TX">
+        </div>
+      </div>
+      <button type="submit" id="pr-btn" class="btn btn-primary">Predict Salary &amp; Seniority</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>Inference Output</h2>
+    <div id="pr-output" aria-live="polite">
+      <div class="status-box">Submit a role profile to obtain model predictions.</div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Persisted Model Registry &amp; Verification Metrics</h2>
+  <p class="panel-sub">Loaded directly from <code>models/registry.json</code> (company-grouped splits, leakage-controlled).</p>
+  <div id="reg-body"><div class="status-box">Loading model registry...</div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+import { apiFetch, esc, fmtInt, fmtUsd, setBoxError, setBoxLoading } from "/static/app.js";
+
+const form = document.getElementById("pred-form");
+const outEl = document.getElementById("pr-output");
+const btn = document.getElementById("pr-btn");
+const regEl = document.getElementById("reg-body");
+
+async function runPrediction(e) {
+  if (e) e.preventDefault();
+  btn.disabled = true;
+  setBoxLoading(outEl, "Running salary and seniority pipelines...");
+
+  const title = document.getElementById("pr-title").value.trim();
+  const skills = document.getElementById("pr-skills").value.split(",").map((s) => s.trim()).filter(Boolean);
+  const description = document.getElementById("pr-desc").value.trim();
+  const work_model = document.getElementById("pr-wm").value || null;
+  const job_level = document.getElementById("pr-lvl").value || null;
+  const us_state = document.getElementById("pr-state").value.trim().toUpperCase() || null;
+
+  try {
+    const [sal, lvl] = await Promise.all([
+      apiFetch("/api/v1/predict/salary", {
+        method: "POST",
+        body: JSON.stringify({ title, skills, description, work_model, job_level, us_state }),
+      }),
+      apiFetch("/api/v1/predict/level", {
+        method: "POST",
+        body: JSON.stringify({ title, skills, description, work_model, country: "United States" }),
+      }),
+    ]);
+
+    const probsHtml = Object.entries(lvl.probabilities || {})
+      .map(([k, v]) => `<div style="display:flex;justify-content:space-between;font-size:0.86rem;margin-bottom:0.25rem;">
+        <span>${esc(k)}</span><span class="mono">${(v * 100).toFixed(1)}%</span>
+      </div>`)
+      .join("");
+
+    outEl.innerHTML = `
+      <div class="kpi-grid" style="margin-bottom:0.9rem;">
+        <div class="kpi-card">
+          <div class="kpi-label">Predicted Annual USD (${esc(sal.model_name)})</div>
+          <div class="kpi-value">${fmtUsd(sal.predicted_annual_usd)}</div>
+          <div class="kpi-sub">80% band: ${fmtUsd(sal.interval_80_low_usd)} – ${fmtUsd(sal.interval_80_high_usd)} (&approx; $${sal.predicted_hourly_equiv_usd}/hr)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Predicted Seniority (${esc(lvl.model_name)})</div>
+          <div class="kpi-value">${esc(lvl.predicted_level)}</div>
+          <div class="kpi-sub">Based on title, skills &amp; responsibilities</div>
+        </div>
+      </div>
+      <div style="margin-bottom:0.75rem;">
+        <strong style="font-size:0.86rem;">Seniority Class Probabilities:</strong>
+        <div style="margin-top:0.35rem;">${probsHtml}</div>
+      </div>
+      <div class="callout-warn" style="margin-bottom:0;">${esc(sal.scope_note)}</div>
+    `;
+  } catch (err) {
+    setBoxError(outEl, err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function fmtMeanStd(meanVal, stdVal, decimals = 4) {
+  if (meanVal === undefined || meanVal === null) return "—";
+  const mStr = Number(meanVal).toFixed(decimals);
+  return stdVal !== undefined && stdVal !== null ? `${mStr} &plusmn; ${Number(stdVal).toFixed(decimals)}` : mStr;
+}
+
+function modelNameBadge(name, winner) {
+  const tag = `<code>${esc(name)}</code>`;
+  return name === winner ? `${tag} <span class="badge badge-accent">Winner</span>` : tag;
+}
+
+async function loadRegistry() {
+  try {
+    const reg = await apiFetch("/api/v1/models");
+    const fb = reg.final_benchmark;
+
+    if (fb && fb.salary_regression && fb.seniority_classification && fb.job_retrieval) {
+      const fSal = fb.salary_regression;
+      const fSen = fb.seniority_classification;
+      const fRet = fb.job_retrieval;
+      const fCl = fb.skills_clustering;
+      const fClFl = fb.skills_clustering_followup;
+
+      const salRows = Object.entries(fSal.cv_results || {})
+        .map(([name, r]) => {
+          const m = r.metrics_mean || {};
+          const s = r.metrics_std || {};
+          return `<tr><td>${modelNameBadge(name, fSal.selected_winner)}</td><td class="num">${fmtMeanStd(m.rmsle, s.rmsle)}</td><td class="num">${fmtMeanStd(m.r2_log, s.r2_log)}</td><td class="num">${fmtUsd(m.mae_usd)}</td><td class="num">${fmtUsd(m.mdae_usd)}</td><td class="num">${Number(m.within_20pct).toFixed(2)}%</td><td class="num">${Number(r.fit_sec_mean).toFixed(2)}s</td></tr>`;
+        })
+        .join("");
+
+      const senRows = Object.entries(fSen.cv_results || {})
+        .map(([name, r]) => {
+          const m = r.metrics_mean || {};
+          const s = r.metrics_std || {};
+          return `<tr><td>${modelNameBadge(name, fSen.selected_winner)}</td><td class="num">${fmtMeanStd(m.macro_f1, s.macro_f1)}</td><td class="num">${fmtMeanStd(m.balanced_accuracy, s.balanced_accuracy)}</td><td class="num">${fmtMeanStd(m.weighted_f1, s.weighted_f1)}</td><td class="num">${Number(r.fit_sec_mean).toFixed(2)}s</td></tr>`;
+        })
+        .join("");
+
+      const retRows = Object.entries(fRet.cv_results || {})
+        .map(([name, r]) => {
+          const m = r.metrics_mean || {};
+          const s = r.metrics_std || {};
+          return `<tr><td>${modelNameBadge(name, fRet.selected_winner)}</td><td class="num">${fmtMeanStd(m.mrr_at_10, s.mrr_at_10)}</td><td class="num">${fmtMeanStd(m.recall_at_10, s.recall_at_10)}</td><td class="num">${fmtMeanStd(m.ndcg_at_10, s.ndcg_at_10)}</td><td class="num">${Number(r.latency_ms_per_query).toFixed(2)} ms</td></tr>`;
+        })
+        .join("");
+
+      const retTestWinner = fRet.held_out_test_comparison?.[fRet.selected_winner]?.metrics_mean || {};
+      const clInitRows = Object.entries(fCl?.cv_results || {})
+        .map(([name, r]) => `<tr><td><code>${esc(name)}</code></td><td class="num">${r.k}</td><td class="num">${fmtMeanStd(r.silhouette_mean, r.silhouette_std)}</td><td class="num">${Number(r.calinski_harabasz_mean).toFixed(1)}</td><td class="num">${Number(r.fit_sec_mean).toFixed(2)}s</td><td>${r.full_corpus_feasible ? "Yes" : "No (5k slice)"}</td></tr>`)
+        .join("");
+
+      const clFollowHtml = fClFl
+        ? `
+          <h4 style="margin:0.85rem 0 0.35rem;font-size:0.95rem;">4b. Dev-Only Follow-Up KMeans Sweep (k=12..24; Promoted Test: Sil=${fClFl.held_out_test_metrics?.cosine_silhouette}, CH=${fClFl.held_out_test_metrics?.calinski_harabasz})</h4>
+          <div class="table-scroll">
+            <table><thead><tr><th>k</th><th class="num">Cosine Silhouette</th><th class="num">Calinski-Harabasz</th><th class="num">Dev Inertia</th><th class="num">Min–Max Share %</th><th class="num">Top-1 Skill %</th></tr></thead><tbody>${
+              Object.entries(fClFl.dev_results || {})
+                .map(([kStr, kv]) => {
+                  const sel = Number(kStr) === Number(fClFl.selected_k);
+                  const sz = kv.size_stats || {};
+                  const it = kv.interpretability || {};
+                  return `<tr><td><code>k=${esc(kStr)}</code>${sel ? ' <span class="badge badge-accent">Winner</span>' : ""}</td><td class="num">${fmtMeanStd(kv.silhouette_mean, kv.silhouette_std)}</td><td class="num">${fmtMeanStd(kv.calinski_harabasz_mean, kv.calinski_harabasz_std, 1)}</td><td class="num">${fmtInt(Math.round(kv.dev_inertia))}</td><td class="num">${sz.min_share_pct}% – ${sz.max_share_pct}%</td><td class="num">${it.mean_top1_skill_share_pct}%</td></tr>`;
+                })
+                .join("")
+            }</tbody></table>
+          </div>`
+        : "";
+
+      regEl.innerHTML = `
+        <h3>1. Salary Regression — Final Benchmark (Company-Grouped 5-Fold CV; Test n=${fmtInt(fSal.test_rows)})</h3>
+        <p class="panel-sub">Held-out Test (<code>${esc(fSal.selected_winner)}</code>, no pay_basis): RMSLE=${fSal.held_out_test_metrics.rmsle}, R&sup2;(log)=${fSal.held_out_test_metrics.r2_log}, MdAE=${fmtUsd(fSal.held_out_test_metrics.mdae_usd)}. With pay_basis ablation: R&sup2;(log)=${fSal.ablation_with_pay_basis_test.r2_log}.</p>
+        <div class="table-scroll" style="margin-bottom:1.1rem;">
+          <table><thead><tr><th>CV Model</th><th class="num">RMSLE (Mean &plusmn; Std)</th><th class="num">R&sup2; (log)</th><th class="num">MAE</th><th class="num">MdAE</th><th class="num">Within 20%</th><th class="num">Fit (s)</th></tr></thead><tbody>${salRows}</tbody></table>
+        </div>
+        <h3>2. Seniority Classification — Final Benchmark (4-Fold StratifiedGroupKFold; Test n=${fmtInt(fSen.test_rows)})</h3>
+        <p class="panel-sub">Held-out Test (<code>${esc(fSen.selected_winner)}</code>): Macro-F1=${fSen.held_out_test_metrics.macro_f1}, Balanced Acc=${fSen.held_out_test_metrics.balanced_accuracy}. Title-keyword-masked ablation Macro-F1=${fSen.ablation_title_keywords_masked_test.macro_f1}.</p>
+        <div class="table-scroll" style="margin-bottom:1.1rem;">
+          <table><thead><tr><th>CV Model</th><th class="num">Macro-F1 (Mean &plusmn; Std)</th><th class="num">Balanced Acc</th><th class="num">Weighted-F1</th><th class="num">Fit (s)</th></tr></thead><tbody>${senRows}</tbody></table>
+        </div>
+        <h3>3. Job Retrieval Benchmark — All 11 Evaluated Configurations (400 Dev Queries across ${fmtInt(fRet.corpus_size)} Postings)</h3>
+        <p class="panel-sub">Untouched 400-Query Held-Out Test (<code>${esc(fRet.selected_winner)}</code>, alpha=1.0): MRR@10=${retTestWinner.mrr_at_10}, Recall@10=${retTestWinner.recall_at_10}, nDCG@10=${retTestWinner.ndcg_at_10}.</p>
+        <div class="table-scroll" style="margin-bottom:1.1rem;">
+          <table><thead><tr><th>Configuration</th><th class="num">MRR@10 (Mean &plusmn; Std)</th><th class="num">Recall@10</th><th class="num">nDCG@10</th><th class="num">Latency</th></tr></thead><tbody>${retRows}</tbody></table>
+        </div>
+        <h3>4. Skills Profile Clustering — Algorithm Grid &amp; Follow-Up Selection (80,220 Tagged Postings)</h3>
+        <p class="panel-sub">${esc(fCl?.hardware_constraint_note || "")}</p>
+        <div class="table-scroll">
+          <table><thead><tr><th>Algorithm &amp; k (Initial Grid)</th><th class="num">k</th><th class="num">Cosine Silhouette</th><th class="num">Calinski-Harabasz</th><th class="num">Fit (s)</th><th>Full-Corpus Feasible</th></tr></thead><tbody>${clInitRows}</tbody></table>
+        </div>
+        ${clFollowHtml}
+      `;
+      return;
+    }
+
+    const sal = reg.salary_model;
+    const sen = reg.seniority_model;
+    const ret = reg.retrieval_and_skills?.retrieval;
+
+    const salRows = Object.entries(sal.cv_comparison_no_pay_basis || {})
+      .map(([name, m]) => `<tr><td><code>${esc(name)}</code></td><td class="num">${m.rmsle}</td><td class="num">${m.r2_log}</td><td class="num">${fmtUsd(m.mae_usd)}</td><td class="num">${fmtUsd(m.mdae_usd)}</td><td class="num">${m.within_20pct}%</td></tr>`)
+      .join("");
+
+    const senRows = Object.entries(sen.cv_comparison || {})
+      .map(([name, m]) => `<tr><td><code>${esc(name)}</code></td><td class="num">${m.macro_f1}</td><td class="num">${m.balanced_accuracy}</td><td class="num">${m.weighted_f1}</td></tr>`)
+      .join("");
+
+    const retRows = Object.entries(ret?.benchmark_title_masked || {})
+      .map(([name, m]) => `<tr><td><code>${esc(name)}</code></td><td class="num">${m.mrr_at_10}</td><td class="num">${m.recall_at_10}</td><td class="num">${m.ndcg_at_10}</td></tr>`)
+      .join("");
+
+    regEl.innerHTML = `
+      <h3>1. Salary Regression (Company-Grouped 5-Fold CV; Test n=${fmtInt(sal.test_rows)})</h3>
+      <p class="panel-sub">Held-out Test (<code>${esc(sal.selected_model)}</code>, no pay_basis): RMSLE=${sal.held_out_test_metrics.rmsle}, R&sup2;(log)=${sal.held_out_test_metrics.r2_log}, MdAE=${fmtUsd(sal.held_out_test_metrics.mdae_usd)}. With pay_basis ablation: R&sup2;(log)=${sal.ablation_with_pay_basis_test.r2_log}.</p>
+      <div class="table-scroll" style="margin-bottom:1rem;">
+        <table><thead><tr><th>CV Model</th><th class="num">RMSLE</th><th class="num">R&sup2; (log)</th><th class="num">MAE</th><th class="num">MdAE</th><th class="num">Within 20%</th></tr></thead><tbody>${salRows}</tbody></table>
+      </div>
+      <h3>2. Seniority Classification (StratifiedGroupKFold; Test n=${fmtInt(sen.test_rows)})</h3>
+      <p class="panel-sub">Held-out Test (<code>${esc(sen.selected_model)}</code>): Macro-F1=${sen.held_out_test_metrics.macro_f1}, Balanced Acc=${sen.held_out_test_metrics.balanced_accuracy}. Title-keyword-masked ablation Macro-F1=${sen.ablation_title_keywords_masked_test.macro_f1}.</p>
+      <div class="table-scroll" style="margin-bottom:1rem;">
+        <table><thead><tr><th>CV Model</th><th class="num">Macro-F1</th><th class="num">Balanced Acc</th><th class="num">Weighted-F1</th></tr></thead><tbody>${senRows}</tbody></table>
+      </div>
+      <h3>3. Hybrid Retrieval Benchmark (400 Title-Masked Queries across ${fmtInt(ret?.corpus_size)} Postings)</h3>
+      <div class="table-scroll">
+        <table><thead><tr><th>Method</th><th class="num">MRR@10</th><th class="num">Recall@10</th><th class="num">nDCG@10</th></tr></thead><tbody>${retRows}</tbody></table>
+      </div>
+    `;
+  } catch (err) {
+    setBoxError(regEl, err);
+  }
+}
+
+form.addEventListener("submit", runPrediction);
+loadRegistry();
+runPrediction();
+</script>
+{% endblock %}
+

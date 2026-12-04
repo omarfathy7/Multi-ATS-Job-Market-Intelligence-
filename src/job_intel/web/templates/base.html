@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page_title }} | Multi-ATS Job Market Intelligence</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b4f6c' stroke-width='2'%3E%3Crect x='3' y='3' width='7' height='7'/%3E%3Crect x='14' y='3' width='7' height='7'/%3E%3Crect x='14' y='14' width='7' height='7'/%3E%3Crect x='3' y='14' width='7' height='7'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+        <span>Multi-ATS Job Market Intelligence</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a class="nav-link {% if active_page == 'overview' %}active{% endif %}" href="/">Overview</a>
+        <a class="nav-link {% if active_page == 'salaries' %}active{% endif %}" href="/salaries">Salaries</a>
+        <a class="nav-link {% if active_page == 'skills' %}active{% endif %}" href="/skills">Skills &amp; Clusters</a>
+        <a class="nav-link {% if active_page == 'search' %}active{% endif %}" href="/search">Search &amp; Skill Gap</a>
+        <a class="nav-link {% if active_page == 'predict' %}active{% endif %}" href="/predict">ML Predictor &amp; Models</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="scope-banner">
+    <div class="scope-banner-inner">
+      <span><strong>Snapshot Scope:</strong> {{ snapshot_label }} (revision <code class="mono">{{ revision }}</code>) — point-in-time research dataset, not a live job feed.</span>
+      <span>Data: <a href="https://www.nextgig.rocks" target="_blank" rel="noopener">{{ attribution }}</a> ({{ license_name }}) &middot; <a href="/docs" target="_blank" rel="noopener">API Docs</a></span>
+    </div>
+  </div>
+
+  <main id="main-content" class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    Multi-ATS Job Market Intelligence Platform &middot; Academic End-to-End ML Engineering Project &middot; All figures derived directly from audited warehouse records and trained model artifacts.
+  </footer>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+

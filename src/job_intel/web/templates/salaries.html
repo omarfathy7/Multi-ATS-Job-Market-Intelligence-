@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Annualized USD Compensation Analytics</h1>
+  <p>Analysis across clean disclosed USD postings (yearly [$15k–$1M] and hourly [$7.25–$500 &times; 2,080]).</p>
+</div>
+
+<div class="callout-warn">
+  <strong>Selection Bias Disclosure:</strong> Compensation insights cover only disclosed USD postings (~39% of the full dataset). Non-US markets (e.g., India 1.3%, UK ~21%) and certain ATS platforms disclose salaries far less frequently than US/Canadian postings.
+</div>
+
+<div class="toolbar">
+  <div class="field">
+    <label for="sal-basis">Pay Basis</label>
+    <select id="sal-basis">
+      <option value="">All Disclosed USD (Hourly + Yearly)</option>
+      <option value="yearly">Yearly Salaried Only</option>
+      <option value="hourly">Hourly Converted (&times;2,080)</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="sal-level">Seniority Tier</label>
+    <select id="sal-level">
+      <option value="">All Tiers</option>
+      <option value="Intern">Intern</option>
+      <option value="Entry">Entry</option>
+      <option value="Mid">Mid</option>
+      <option value="Senior">Senior</option>
+      <option value="Leadership">Leadership</option>
+    </select>
+  </div>
+  <div>
+    <button type="button" id="sal-apply" class="btn btn-primary">Update View</button>
+    <button type="button" id="sal-reset" class="btn btn-secondary">Reset</button>
+  </div>
+</div>
+
+<div id="sal-status" aria-live="polite"></div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Annualized Compensation Distribution</h2>
+    <p class="panel-sub" id="sal-hist-sub">Binned annualized USD counts across hourly and yearly regimes.</p>
+    <div class="chart-wrap"><canvas id="chart-sal-hist"></canvas></div>
+  </div>
+  <div class="panel">
+    <h2>Median Compensation by Seniority Tier</h2>
+    <p class="panel-sub">Includes interquartile ranges across labeled seniority levels.</p>
+    <div class="chart-wrap"><canvas id="chart-sal-level"></canvas></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Top US States by Median Annualized USD (n &ge; 50)</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>State</th><th class="num">Postings</th><th class="num">25th %</th><th class="num">Median</th><th class="num">75th %</th></tr>
+        </thead>
+        <tbody id="sal-state-body"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Compensation by Work Model</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Work Model</th><th class="num">Postings</th><th class="num">25th %</th><th class="num">Median</th><th class="num">75th %</th></tr>
+        </thead>
+        <tbody id="sal-wm-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+import { apiFetch, esc, fmtInt, fmtUsd, renderBarChart, setBoxError, setBoxLoading } from "/static/app.js";
+
+const statusEl = document.getElementById("sal-status");
+const basisSel = document.getElementById("sal-basis");
+const levelSel = document.getElementById("sal-level");
+
+async function loadSalaries() {
+  setBoxLoading(statusEl, "Querying salary distributions...");
+  const params = new URLSearchParams();
+  if (basisSel.value) params.set("pay_basis", basisSel.value);
+  if (levelSel.value) params.set("job_level", levelSel.value);
+  const url = "/api/v1/analytics/salaries" + (params.toString() ? "?" + params.toString() : "");
+
+  try {
+    const data = await apiFetch(url);
+    statusEl.innerHTML = "";
+
+    const hist = data.histogram || [];
+    if (hist.length && hist[0].hourly_count !== undefined) {
+      renderBarChart("chart-sal-hist", hist.map((b) => b.bucket), [
+        { label: "Hourly (x2,080)", data: hist.map((b) => b.hourly_count), color: "#0b4f6c" },
+        { label: "Yearly", data: hist.map((b) => b.yearly_count), color: "#b45309" },
+      ]);
+      document.getElementById("sal-hist-sub").textContent = "Hourly-converted vs. yearly salaried distributions.";
+    } else {
+      renderBarChart("chart-sal-hist", hist.map((b) => b.bucket), [
+        { label: "Postings", data: hist.map((b) => b.total_count), color: "#0b4f6c" },
+      ]);
+      document.getElementById("sal-hist-sub").textContent = `Filtered slice: ${fmtInt(data.sample_count)} USD postings.`;
+    }
+
+    const byLvl = data.by_level || [];
+    renderBarChart(
+      "chart-sal-level",
+      byLvl.map((x) => `${x.level} (n=${fmtInt(x.count)})`),
+      [{ label: "Median Annual USD", data: byLvl.map((x) => x.median), color: "#0f766e" }],
+      { yFormatUsd: true }
+    );
+
+    document.getElementById("sal-state-body").innerHTML = (data.by_us_state_top || [])
+      .map(
+        (r) =>
+          `<tr><td><strong>${esc(r.state)}</strong></td><td class="num">${fmtInt(r.count)}</td><td class="num">${fmtUsd(r.q25)}</td><td class="num"><strong>${fmtUsd(r.median)}</strong></td><td class="num">${fmtUsd(r.q75)}</td></tr>`
+      )
+      .join("") || `<tr><td colspan="5">No states meet minimum sample count for this slice.</td></tr>`;
+
+    document.getElementById("sal-wm-body").innerHTML = (data.by_work_model || [])
+      .map(
+        (r) =>
+          `<tr><td>${esc(r.work_model)}</td><td class="num">${fmtInt(r.count)}</td><td class="num">${fmtUsd(r.q25)}</td><td class="num"><strong>${fmtUsd(r.median)}</strong></td><td class="num">${fmtUsd(r.q75)}</td></tr>`
+      )
+      .join("");
+  } catch (err) {
+    setBoxError(statusEl, err);
+  }
+}
+
+document.getElementById("sal-apply").addEventListener("click", loadSalaries);
+document.getElementById("sal-reset").addEventListener("click", () => {
+  basisSel.value = "";
+  levelSel.value = "";
+  loadSalaries();
+});
+loadSalaries();
+</script>
+{% endblock %}
+

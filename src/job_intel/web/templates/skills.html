@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Skills Intelligence, Co-Occurrence &amp; Job Clusters</h1>
+  <p>Canonicalized skills extracted from tagged postings, PMI co-occurrence relationships, and unsupervised SVD-30 + KMeans occupational clusters.</p>
+</div>
+
+<div class="toolbar">
+  <div class="field">
+    <label for="sk-query">Search Skill Stats (SQLite)</label>
+    <input type="text" id="sk-query" placeholder="e.g. Python, SQL, Nursing, Forklift">
+  </div>
+  <div class="field">
+    <label for="sk-select">Inspect Co-Occurring Skills (PMI)</label>
+    <input type="search" id="pmi-filter" aria-label="Filter PMI skills dropdown" placeholder="Filter all tracked PMI skills (e.g. Python)..." style="margin-bottom:0.35rem;">
+    <select id="sk-select"></select>
+  </div>
+  <div>
+    <button type="button" id="sk-btn" class="btn btn-primary">Lookup Skill</button>
+  </div>
+</div>
+
+<div id="sk-status" aria-live="polite"></div>
+
+<div id="sk-search-panel" class="panel" style="display:none;">
+  <h2>Matching Canonical Skills</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Skill</th><th class="num">Postings</th><th class="num">USD Samples</th><th class="num">Median USD</th><th class="num">Remote %</th><th class="num">Hybrid %</th><th>PMI</th></tr>
+      </thead>
+      <tbody id="sk-search-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Top Demanded Canonical Skills</h2>
+    <p class="panel-sub">After folding 13,865 case/whitespace duplicate variants.</p>
+    <div class="chart-wrap"><canvas id="chart-sk-demand"></canvas></div>
+  </div>
+  <div class="panel">
+    <h2>Co-Occurring Skills for <span id="pmi-skill-label">—</span></h2>
+    <p class="panel-sub">Ranked by Pointwise Mutual Information (PMI &amp; lift).</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Partner Skill</th><th class="num">Co-Occurrences</th><th class="num">PMI</th><th class="num">Lift</th></tr>
+        </thead>
+        <tbody id="pmi-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Highest-Paying Skills (n &ge; 100 clean USD postings)</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Skill</th><th class="num">Total Postings</th><th class="num">USD Samples</th><th class="num">25th %</th><th class="num">Median USD</th><th class="num">75th %</th></tr>
+      </thead>
+      <tbody id="sk-pay-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Discovered Skill-Profile Clusters (SVD-30 + KMeans)</h2>
+  <p class="panel-sub" id="cluster-meta">Selected via cosine Silhouette score across skill-tagged postings.</p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Cluster</th><th class="num">Postings</th><th class="num">Share %</th><th class="num">Median USD</th><th>Top Defining Skills</th><th>Example Titles</th></tr>
+      </thead>
+      <tbody id="cluster-body"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+import { apiFetch, esc, fmtInt, fmtUsd, renderBarChart, setBoxError, setBoxLoading } from "/static/app.js";
+
+const statusEl = document.getElementById("sk-status");
+const qInput = document.getElementById("sk-query");
+const pmiFilter = document.getElementById("pmi-filter");
+const skSelect = document.getElementById("sk-select");
+let allTrackedSkills = [];
+let trackedSkillsSet = new Set();
+
+function renderPmiOptions(filterText = "", preferredSkill = "") {
+  const q = filterText.trim().toLowerCase();
+  const filtered = q ? allTrackedSkills.filter((s) => s.toLowerCase().includes(q)) : allTrackedSkills;
+  const current = preferredSkill || skSelect.value;
+  skSelect.innerHTML = "";
+  if (!filtered.length) {
+    const emptyOpt = document.createElement("option");
+    emptyOpt.value = "";
+    emptyOpt.textContent = "No matching PMI skills";
+    skSelect.appendChild(emptyOpt);
+    return;
+  }
+  const exact = q ? filtered.find((s) => s.toLowerCase() === q) : null;
+  const target = exact || (filtered.includes(current) ? current : filtered[0]);
+  filtered.forEach((s) => {
+    const opt = document.createElement("option");
+    opt.value = s;
+    opt.textContent = s;
+    if (s === target) opt.selected = true;
+    skSelect.appendChild(opt);
+  });
+}
+
+async function loadSkills() {
+  setBoxLoading(statusEl, "Loading skills intelligence...");
+  const params = new URLSearchParams();
+  if (qInput.value.trim()) params.set("q", qInput.value.trim());
+  if (skSelect.value) params.set("skill", skSelect.value);
+  const url = "/api/v1/analytics/skills" + (params.toString() ? "?" + params.toString() : "");
+
+  try {
+    const data = await apiFetch(url);
+    statusEl.innerHTML = "";
+
+    if (!allTrackedSkills.length && Array.isArray(data.tracked_cooccurrence_skills)) {
+      allTrackedSkills = data.tracked_cooccurrence_skills;
+      trackedSkillsSet = new Set(allTrackedSkills);
+      renderPmiOptions(pmiFilter.value, data.selected_skill || "");
+    }
+
+    const searchPanel = document.getElementById("sk-search-panel");
+    if (Array.isArray(data.search_matches)) {
+      searchPanel.style.display = "block";
+      document.getElementById("sk-search-body").innerHTML = data.search_matches
+        .map(
+          (r) =>
+            `<tr><td><strong>${esc(r.skill)}</strong></td><td class="num">${fmtInt(r.job_count)}</td><td class="num">${fmtInt(r.clean_usd_count)}</td><td class="num">${fmtUsd(r.median_annual_usd)}</td><td class="num">${r.pct_remote}%</td><td class="num">${r.pct_hybrid}%</td><td>${
+              trackedSkillsSet.has(r.skill)
+                ? `<button type="button" class="btn btn-secondary pmi-pick-btn" data-skill="${esc(r.skill)}" style="min-height:28px;padding:0.2rem 0.55rem;font-size:0.78rem;">Inspect PMI</button>`
+                : "—"
+            }</td></tr>`
+        )
+        .join("") || `<tr><td colspan="7">No skills matched your search term.</td></tr>`;
+    } else {
+      searchPanel.style.display = "none";
+    }
+
+    const topD = (data.top_demand || []).slice(0, 15);
+    renderBarChart(
+      "chart-sk-demand",
+      topD.map((x) => x.skill),
+      [{ label: "Postings", data: topD.map((x) => x.job_count) }],
+      { horizontal: true }
+    );
+
+    document.getElementById("pmi-skill-label").textContent = data.selected_skill || "—";
+    document.getElementById("pmi-body").innerHTML = (data.cooccurrence_partners || [])
+      .map(
+        (p) =>
+          `<tr><td>${esc(p.partner)}</td><td class="num">${fmtInt(p.co_count)}</td><td class="num">${p.pmi}</td><td class="num">${p.lift}&times;</td></tr>`
+      )
+      .join("") || `<tr><td colspan="4">No PMI partners above threshold for this skill.</td></tr>`;
+
+    document.getElementById("sk-pay-body").innerHTML = (data.highest_paying || [])
+      .slice(0, 15)
+      .map(
+        (r) =>
+          `<tr><td><strong>${esc(r.skill)}</strong></td><td class="num">${fmtInt(r.job_count)}</td><td class="num">${fmtInt(r.clean_usd_count)}</td><td class="num">${fmtUsd(r.q25_annual_usd)}</td><td class="num"><strong>${fmtUsd(r.median_annual_usd)}</strong></td><td class="num">${fmtUsd(r.q75_annual_usd)}</td></tr>`
+      )
+      .join("");
+
+    const cl = data.clustering || {};
+    if (cl.selected_k) {
+      document.getElementById("cluster-meta").textContent =
+        `Selected k=${cl.selected_k} clusters across ${fmtInt(cl.tagged_postings_clustered)} skill-tagged postings (best silhouette: ${cl.silhouette_scores?.[cl.selected_k] ?? "—"}).`;
+    }
+    document.getElementById("cluster-body").innerHTML = (cl.clusters || [])
+      .map(
+        (c) => `<tr>
+          <td><strong>${esc(c.label)}</strong></td>
+          <td class="num">${fmtInt(c.size)}</td>
+          <td class="num">${c.share_pct}%</td>
+          <td class="num">${fmtUsd(c.median_annual_usd)}</td>
+          <td>${(c.top_skills || []).slice(0, 5).map((s) => `<span class="badge">${esc(s.skill)} (${s.share_pct}%)</span>`).join("")}</td>
+          <td>${(c.sample_titles || []).slice(0, 2).map((t) => esc(t)).join("; ")}</td>
+        </tr>`
+      )
+      .join("");
+  } catch (err) {
+    setBoxError(statusEl, err);
+  }
+}
+
+document.getElementById("sk-btn").addEventListener("click", loadSkills);
+skSelect.addEventListener("change", loadSkills);
+pmiFilter.addEventListener("input", () => renderPmiOptions(pmiFilter.value));
+pmiFilter.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    loadSkills();
+  }
+});
+qInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    loadSkills();
+  }
+});
+document.getElementById("sk-search-body").addEventListener("click", (e) => {
+  const pickBtn = e.target.closest(".pmi-pick-btn");
+  if (!pickBtn) return;
+  pmiFilter.value = "";
+  renderPmiOptions("", pickBtn.dataset.skill || "");
+  loadSkills();
+});
+loadSkills();
+</script>
+{% endblock %}
+

@@ -1,0 +1,82 @@
+{
+  "dataset": {
+    "repo_id": "NextGig-Rocks/global-job-postings-multi-ats",
+    "revision": "fc9787e07b2a9b5f11a470c503c36e854abd6378",
+    "filename": "nextgig_jobs_2026-06.parquet",
+    "license": "CC BY 4.0",
+    "attribution": "NextGig (https://www.nextgig.rocks)",
+    "snapshot_label": "June 2026 Multi-ATS Snapshot"
+  },
+  "cleaning": {
+    "quarantined_columns": [
+      "salary_type",
+      "pay_frequency",
+      "bonus",
+      "equity",
+      "on_target_earnings",
+      "work_authorization_requirements",
+      "security_clearance"
+    ],
+    "sparse_columns": [
+      "years_experience_numeric",
+      "occupational_category",
+      "visa_sponsorship_available",
+      "industry",
+      "function",
+      "education_level",
+      "date_posted",
+      "closing_date"
+    ],
+    "json_list_columns": [
+      "skills_required",
+      "minimum_qualifications",
+      "preferred_qualifications",
+      "responsibilities",
+      "certifications",
+      "languages_required",
+      "benefits",
+      "locations"
+    ],
+    "salary_bounds": {
+      "hours_per_year": 2080,
+      "annual_min_usd": 15000.0,
+      "annual_max_usd": 1000000.0,
+      "hourly_min_usd": 7.25,
+      "hourly_max_usd": 500.0
+    },
+    "work_model_map": {
+      "on-site": "On-site",
+      "onsite": "On-site",
+      "on_site": "On-site",
+      "on\u2011site": "On-site",
+      "hybrid": "Hybrid",
+      "remote": "Remote"
+    },
+    "country_aliases": {
+      "usa": "United States",
+      "us": "United States",
+      "u.s.": "United States",
+      "u.s.a.": "United States",
+      "united states": "United States",
+      "united states of america": "United States",
+      "uk": "United Kingdom",
+      "u.k.": "United Kingdom",
+      "gb": "United Kingdom",
+      "great britain": "United Kingdom",
+      "united kingdom": "United Kingdom",
+      "england": "United Kingdom",
+      "scotland": "United Kingdom",
+      "wales": "United Kingdom",
+      "northern ireland": "United Kingdom"
+    }
+  },
+  "ml": {
+    "random_state": 42,
+    "test_size": 0.2,
+    "cv_folds": 5,
+    "retrieval_svd_dims": 64,
+    "skill_cluster_min_df": 30,
+    "skill_cluster_k_candidates": [12, 14, 16, 17, 19, 21]
+  }
+}
+

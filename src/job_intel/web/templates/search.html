@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Semantic Role Explorer &amp; Skill-Gap Analyzer</h1>
+  <p>Switch between SQLite FTS5 keyword search and benchmark-selected TF-IDF cosine role matching with automatic missing-skill gap detection.</p>
+</div>
+
+<div class="panel">
+  <div class="toolbar" style="border:none;padding:0;margin:0;">
+    <div class="field" style="flex:2;">
+      <label for="sr-q">Role / Description / Keywords</label>
+      <input type="text" id="sr-q" value="Data Scientist machine learning analytics" placeholder="e.g. Registered Nurse ICU, Python Data Engineer, Warehouse Lead">
+    </div>
+    <div class="field" style="flex:2;">
+      <label for="sr-skills">Your Current Skills (comma-separated, for Skill Gap)</label>
+      <input type="text" id="sr-skills" value="Python, SQL" placeholder="e.g. Python, SQL, Pandas">
+    </div>
+    <div class="field">
+      <label for="sr-mode">Search Mode</label>
+      <select id="sr-mode">
+        <option value="hybrid">TF-IDF Cosine Match + Skill Gap</option>
+        <option value="fts">SQLite FTS5 Keyword Search</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="sr-wm">Work Model</label>
+      <select id="sr-wm">
+        <option value="">Any</option>
+        <option value="On-site">On-site</option>
+        <option value="Hybrid">Hybrid</option>
+        <option value="Remote">Remote</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="sr-lvl">Seniority</label>
+      <select id="sr-lvl">
+        <option value="">Any</option>
+        <option value="Intern">Intern</option>
+        <option value="Entry">Entry</option>
+        <option value="Mid">Mid</option>
+        <option value="Senior">Senior</option>
+        <option value="Leadership">Leadership</option>
+      </select>
+    </div>
+    <div>
+      <button type="button" id="sr-btn" class="btn btn-primary">Search Roles</button>
+    </div>
+  </div>
+</div>
+
+<div id="sr-status" aria-live="polite"></div>
+
+<div id="gap-panel" class="panel" style="display:none;">
+  <h2>Skill-Gap Summary &amp; Matched Compensation</h2>
+  <p class="panel-sub" id="gap-sub"></p>
+  <div id="gap-badges"></div>
+</div>
+
+<div id="sr-results"></div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+import { apiFetch, esc, fmtInt, fmtUsd, setBoxError, setBoxLoading } from "/static/app.js";
+
+const statusEl = document.getElementById("sr-status");
+const resultsEl = document.getElementById("sr-results");
+const gapPanel = document.getElementById("gap-panel");
+const btn = document.getElementById("sr-btn");
+
+function renderJobs(items) {
+  if (!items.length) {
+    resultsEl.innerHTML = `<div class="status-box">No job postings matched your filters. Try broadening the query or removing filters.</div>`;
+    return;
+  }
+  resultsEl.innerHTML = items
+    .map((j) => {
+      const salBadge = j.annual_usd_clean
+        ? `<span class="badge badge-accent">${fmtUsd(j.annual_usd_clean)}/yr (${esc(j.pay_basis_clean || "USD")})</span>`
+        : `<span class="badge">Salary undisclosed</span>`;
+      const scoreBadge =
+        j.similarity_score !== null && j.similarity_score !== undefined
+          ? `<span class="badge badge-warn">Sim: ${j.similarity_score.toFixed(3)}</span>`
+          : "";
+      const skillsHtml = (j.skills || []).slice(0, 8).map((s) => `<span class="badge">${esc(s)}</span>`).join("");
+      return `<article class="job-card">
+        <div class="job-card-head">
+          <div class="job-title">${esc(j.title)}</div>
+          <div>${scoreBadge}${salBadge}</div>
+        </div>
+        <div class="job-meta">
+          <strong>${esc(j.company_name)}</strong> &middot;
+          ${esc(j.location_resolved || j.country_clean || "Location unspecified")} &middot;
+          ${esc(j.work_model_clean || "Work model N/A")} &middot;
+          ${esc(j.job_level_clean || "Level N/A")} &middot;
+          ATS: ${esc(j.ats_clean)}
+        </div>
+        <p style="margin:0 0 0.5rem;font-size:0.9rem;">${esc(j.job_description)}</p>
+        <div>${skillsHtml}</div>
+      </article>`;
+    })
+    .join("");
+}
+
+async function runSearch() {
+  const queryText = document.getElementById("sr-q").value.trim();
+  if (!queryText) {
+    setBoxError(statusEl, new Error("Please enter search keywords or a role description."));
+    return;
+  }
+  btn.disabled = true;
+  setBoxLoading(statusEl, "Running search...");
+  resultsEl.innerHTML = "";
+  gapPanel.style.display = "none";
+
+  const mode = document.getElementById("sr-mode").value;
+  const wm = document.getElementById("sr-wm").value || null;
+  const lvl = document.getElementById("sr-lvl").value || null;
+  const skillsRaw = document
+    .getElementById("sr-skills")
+    .value.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  try {
+    if (mode === "hybrid") {
+      const data = await apiFetch("/api/v1/search/similar", {
+        method: "POST",
+        body: JSON.stringify({
+          query_text: queryText,
+          user_skills: skillsRaw,
+          work_model: wm,
+          job_level: lvl,
+          top_k: 12,
+        }),
+      });
+      statusEl.innerHTML = "";
+      gapPanel.style.display = "block";
+      const salSum = data.matched_salary_summary;
+      document.getElementById("gap-sub").textContent = salSum
+        ? `Matched USD postings (${salSum.sample_count} with disclosed pay): median ${fmtUsd(salSum.median_annual_usd)} (range ${fmtUsd(salSum.min_annual_usd)}–${fmtUsd(salSum.max_annual_usd)}).`
+        : "Top recurring skills across matched roles missing from your input skill list:";
+      document.getElementById("gap-badges").innerHTML = (data.skill_gap || [])
+        .map((g) => `<span class="badge badge-accent">+ ${esc(g.skill)} (${g.match_share_pct}% of matches)</span>`)
+        .join("") || `<span class="badge">No missing skill gaps detected against top matches.</span>`;
+      renderJobs(data.results || []);
+    } else {
+      const params = new URLSearchParams({ q: queryText, limit: "15" });
+      if (wm) params.set("work_model", wm);
+      if (lvl) params.set("job_level", lvl);
+      const data = await apiFetch(`/api/v1/jobs/search?${params.toString()}`);
+      statusEl.innerHTML = `<div class="status-box" style="margin-bottom:0.85rem;">Found <strong>${fmtInt(data.total)}</strong> matching postings in SQLite FTS5 warehouse (showing top ${data.items.length}).</div>`;
+      renderJobs(data.items || []);
+    }
+  } catch (err) {
+    setBoxError(statusEl, err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+btn.addEventListener("click", runSearch);
+runSearch();
+</script>
+{% endblock %}
+

@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Global Multi-ATS Job Market Overview</h1>
+  <p>Distribution across 23 Applicant Tracking Systems, canonicalized countries, work models, seniority tiers, and non-random salary disclosure rates.</p>
+</div>
+
+<div class="toolbar">
+  <div class="field">
+    <label for="ov-country">Filter by Country</label>
+    <select id="ov-country">
+      <option value="">All Countries</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="ov-wm">Filter by Work Model</label>
+    <select id="ov-wm">
+      <option value="">All Work Models</option>
+      <option value="On-site">On-site</option>
+      <option value="Hybrid">Hybrid</option>
+      <option value="Remote">Remote</option>
+    </select>
+  </div>
+  <div>
+    <button type="button" id="ov-apply" class="btn btn-primary">Apply Filter</button>
+    <button type="button" id="ov-reset" class="btn btn-secondary">Reset</button>
+  </div>
+</div>
+
+<div id="ov-status" aria-live="polite"></div>
+
+<section class="kpi-grid" aria-label="Key Market Metrics">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Postings</div>
+    <div class="kpi-value" id="kpi-total">—</div>
+    <div class="kpi-sub" id="kpi-companies">— unique companies</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Skills Coverage</div>
+    <div class="kpi-value" id="kpi-skills">—</div>
+    <div class="kpi-sub">Canonicalized JSON skill lists</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Clean Annualized USD Rows</div>
+    <div class="kpi-value" id="kpi-usd-n">—</div>
+    <div class="kpi-sub">Yearly + Hourly (&times;2,080)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Median Annualized USD</div>
+    <div class="kpi-value" id="kpi-usd-med">—</div>
+    <div class="kpi-sub" id="kpi-usd-iqr">IQR: —</div>
+  </div>
+</section>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Top ATS Platforms</h2>
+    <p class="panel-sub">Volume across the 23 Applicant Tracking Systems in the snapshot.</p>
+    <div class="chart-wrap"><canvas id="chart-ats"></canvas></div>
+  </div>
+  <div class="panel">
+    <h2>Canonical Country Distribution</h2>
+    <p class="panel-sub">US &amp; UK synonym variants merged (540 raw strings consolidated).</p>
+    <div class="chart-wrap"><canvas id="chart-country"></canvas></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Work Model &amp; Seniority Breakdown</h2>
+    <p class="panel-sub">Cleaned work models and consolidated 5-tier seniority counts.</p>
+    <div class="chart-wrap"><canvas id="chart-seniority"></canvas></div>
+  </div>
+  <div class="panel">
+    <h2>Salary Disclosure Bias (MNAR Check)</h2>
+    <p class="panel-sub">Percentage of postings disclosing any salary varies sharply by country &amp; ATS.</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Country</th><th class="num">Postings</th><th class="num">Disclosed %</th></tr>
+        </thead>
+        <tbody id="bias-country-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+import { apiFetch, esc, fmtInt, fmtUsd, renderBarChart, setBoxError, setBoxLoading } from "/static/app.js";
+
+const statusEl = document.getElementById("ov-status");
+const countrySel = document.getElementById("ov-country");
+const wmSel = document.getElementById("ov-wm");
+let initializedCountries = false;
+
+async function loadOverview() {
+  setBoxLoading(statusEl, "Loading overview analytics...");
+  const params = new URLSearchParams();
+  if (countrySel.value) params.set("country", countrySel.value);
+  if (wmSel.value) params.set("work_model", wmSel.value);
+  const url = "/api/v1/analytics/overview" + (params.toString() ? "?" + params.toString() : "");
+
+  try {
+    const data = await apiFetch(url);
+    statusEl.innerHTML = "";
+    const k = data.kpis || {};
+    document.getElementById("kpi-total").textContent = fmtInt(k.total_postings);
+    document.getElementById("kpi-companies").textContent = `${fmtInt(k.unique_companies)} unique companies`;
+    document.getElementById("kpi-skills").textContent = `${k.skills_tagged_pct ?? "—"}%`;
+    document.getElementById("kpi-usd-n").textContent = fmtInt(k.clean_usd_rows);
+    document.getElementById("kpi-usd-med").textContent = fmtUsd(k.median_annual_usd);
+    document.getElementById("kpi-usd-iqr").textContent =
+      `IQR: ${fmtUsd(k.q25_annual_usd)} – ${fmtUsd(k.q75_annual_usd)}`;
+
+    if (!initializedCountries && Array.isArray(data.country_distribution)) {
+      data.country_distribution
+        .filter((r) => r.label !== "Unspecified")
+        .forEach((r) => {
+          const opt = document.createElement("option");
+          opt.value = r.label;
+          opt.textContent = `${r.label} (${fmtInt(r.count)})`;
+          countrySel.appendChild(opt);
+        });
+      initializedCountries = true;
+    }
+
+    const ats = (data.ats_distribution || []).slice(0, 10);
+    renderBarChart(
+      "chart-ats",
+      ats.map((x) => x.label),
+      [{ label: "Postings", data: ats.map((x) => x.count) }],
+      { horizontal: true }
+    );
+
+    const ctry = (data.country_distribution || []).slice(0, 10);
+    renderBarChart(
+      "chart-country",
+      ctry.map((x) => x.label),
+      [{ label: "Postings", data: ctry.map((x) => x.count), color: "#0f766e" }],
+      { horizontal: true }
+    );
+
+    const sen = (data.seniority_distribution || []);
+    renderBarChart(
+      "chart-seniority",
+      sen.map((x) => x.label),
+      [{ label: "Postings", data: sen.map((x) => x.count), color: "#b45309" }]
+    );
+
+    const biasRows = data.disclosure_bias?.by_country || [];
+    document.getElementById("bias-country-body").innerHTML = biasRows
+      .map(
+        (r) =>
+          `<tr><td>${esc(r.country)}</td><td class="num">${fmtInt(r.count)}</td><td class="num">${r.salary_rate_pct}%</td></tr>`
+      )
+      .join("");
+  } catch (err) {
+    setBoxError(statusEl, err);
+  }
+}
+
+document.getElementById("ov-apply").addEventListener("click", loadOverview);
+document.getElementById("ov-reset").addEventListener("click", () => {
+  countrySel.value = "";
+  wmSel.value = "";
+  loadOverview();
+});
+loadOverview();
+</script>
+{% endblock %}
+
