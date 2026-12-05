@@ -81,7 +81,7 @@ flowchart LR
 
 2. **Safe JSON List Parsing & Skill Canonicalization — `parse_json_list()` & `canonicalize_skills_list()`**
    - *What it does:* Safely calls `json.loads()` (counting parse failures rather than crashing), preserves uppercase acronyms via `_ACRONYM_SKILLS` (`"sql"` -> `"SQL"`, `"aws"` -> `"AWS"`), title-cases multi-word phrases (`"customer service"` -> `"Customer Service"`), and deduplicates per posting.
-   - *Impact:* Collapses `18,463` duplicate casing variants down to **`53,460` canonical unique skills** across **`80,250` tagged postings** (`71.1%` of corpus).
+   - *Impact:* Collapses `71,877` raw unique skills down to **`53,460` canonical unique skills** (`18,417` case/whitespace duplicate variants folded) across **`80,250` tagged postings** (`71.1%` of corpus).
 
 3. **Salary Bounds & Pay Basis Normalization — `clean_postings_dataframe()`**
    - *What it does:* Keeps only `USD` rows with strictly positive, non-inverted `salary_min <= salary_max` where the midpoint falls within `[$15,000, $1,000,000]` for `yearly` (`17,294` rows) or `[$7.25, $500] * 2,080` hours/year for `hourly` (`26,723` rows), producing `annual_usd_clean` and boolean `is_clean_usd_salary`.
