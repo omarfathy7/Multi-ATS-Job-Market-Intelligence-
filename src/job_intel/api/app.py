@@ -214,12 +214,30 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                 f"SELECT COALESCE(job_level_clean, 'Unspecified') AS lvl, COUNT(*) AS c FROM jobs {where_sql} GROUP BY lvl ORDER BY c DESC",
                 params,
             ).fetchall()
+            country_rows = conn.execute(
+                f"SELECT COALESCE(country_clean, 'Unspecified') AS ctry, COUNT(*) AS c FROM jobs {where_sql} GROUP BY ctry ORDER BY c DESC LIMIT 15",
+                params,
+            ).fetchall()
+            wm_rows = conn.execute(
+                f"SELECT COALESCE(work_model_clean, 'Unspecified') AS wm, COUNT(*) AS c FROM jobs {where_sql} GROUP BY wm ORDER BY c DESC",
+                params,
+            ).fetchall()
         finally:
             conn.close()
 
         med_usd = round(float(np.median(sal_vals)), 0) if sal_vals else None
         q25 = round(float(np.percentile(sal_vals, 25)), 0) if sal_vals else None
         q75 = round(float(np.percentile(sal_vals, 75)), 0) if sal_vals else None
+
+        def _dist(rows: list[tuple[Any, Any]]) -> list[dict[str, Any]]:
+            return [
+                {
+                    "label": str(r[0]),
+                    "count": int(r[1]),
+                    "pct": round(r[1] / tot * 100, 2) if tot else 0.0,
+                }
+                for r in rows
+            ]
 
         return {
             "filtered": True,
@@ -235,24 +253,10 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                 "q25_annual_usd": q25,
                 "q75_annual_usd": q75,
             },
-            "ats_distribution": [
-                {
-                    "label": str(r[0]),
-                    "count": int(r[1]),
-                    "pct": round(r[1] / tot * 100, 2) if tot else 0.0,
-                }
-                for r in ats_rows
-            ],
-            "seniority_distribution": [
-                {
-                    "label": str(r[0]),
-                    "count": int(r[1]),
-                    "pct": round(r[1] / tot * 100, 2) if tot else 0.0,
-                }
-                for r in sen_rows
-            ],
-            "country_distribution": state.analytics.get("country_distribution", []),
-            "work_model_distribution": state.analytics.get("work_model_distribution", []),
+            "ats_distribution": _dist(ats_rows),
+            "seniority_distribution": _dist(sen_rows),
+            "country_distribution": _dist(country_rows),
+            "work_model_distribution": _dist(wm_rows),
             "disclosure_bias": state.analytics.get("disclosure_bias", {}),
         }
 
@@ -281,18 +285,19 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
         conn = sqlite3.connect(cfg.sqlite_db_path)
         try:
-            vals = [
-                float(r[0])
-                for r in conn.execute(
-                    f"SELECT annual_usd_clean FROM jobs {where_sql}", params
-                ).fetchall()
-            ]
-            state_rows = conn.execute(
-                f"SELECT us_state, annual_usd_clean FROM jobs {where_sql} AND us_state IS NOT NULL",
+            sal_rows = conn.execute(
+                f"""
+                SELECT annual_usd_clean, us_state,
+                       COALESCE(job_level_clean, 'Unspecified') AS lvl,
+                       COALESCE(work_model_clean, 'Unspecified') AS wm
+                FROM jobs {where_sql}
+                """,
                 params,
             ).fetchall()
         finally:
             conn.close()
+
+        vals = [float(r[0]) for r in sal_rows]
 
         hist_edges = [
             15000,
@@ -320,23 +325,32 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             "$300k+",
         ]
         counts, _ = np.histogram(np.array(vals, dtype=np.float64), bins=hist_edges)
-        by_state_map: dict[str, list[float]] = {}
-        for st, val in state_rows:
-            by_state_map.setdefault(str(st), []).append(float(val))
-        by_state = []
-        for st, arr in by_state_map.items():
-            if len(arr) >= 20:
-                q25, med, q75 = np.percentile(arr, [25, 50, 75])
-                by_state.append(
-                    {
-                        "state": st,
-                        "count": len(arr),
-                        "q25": round(float(q25), 0),
-                        "median": round(float(med), 0),
-                        "q75": round(float(q75), 0),
-                    }
-                )
-        by_state.sort(key=lambda x: x["median"], reverse=True)
+
+        def _group_quantiles(key_fn: Any, key_name: str, min_count: int) -> list[dict[str, Any]]:
+            grouped: dict[str, list[float]] = {}
+            for val_raw, st_raw, lvl_raw, wm_raw in sal_rows:
+                key = key_fn(st_raw, lvl_raw, wm_raw)
+                if key is not None:
+                    grouped.setdefault(str(key), []).append(float(val_raw))
+            out: list[dict[str, Any]] = []
+            for k, arr in grouped.items():
+                if len(arr) >= min_count:
+                    q25, med, q75 = np.percentile(arr, [25, 50, 75])
+                    out.append(
+                        {
+                            key_name: k,
+                            "count": len(arr),
+                            "q25": round(float(q25), 0),
+                            "median": round(float(med), 0),
+                            "q75": round(float(q75), 0),
+                        }
+                    )
+            out.sort(key=lambda x: x["median"], reverse=True)
+            return out
+
+        by_state = _group_quantiles(lambda st, _l, _w: st, "state", min_count=20)
+        by_level = _group_quantiles(lambda _s, lvl, _w: lvl, "level", min_count=10)
+        by_work_model = _group_quantiles(lambda _s, _l, wm: wm, "work_model", min_count=10)
 
         return {
             "filtered": True,
@@ -345,8 +359,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
                 {"bucket": lbl, "total_count": int(cnt)}
                 for lbl, cnt in zip(hist_labels, counts, strict=False)
             ],
-            "by_level": state.analytics["salary_analytics"]["by_level"],
-            "by_work_model": state.analytics["salary_analytics"]["by_work_model"],
+            "by_level": by_level,
+            "by_work_model": by_work_model,
             "by_us_state_top": by_state[:20],
         }
 

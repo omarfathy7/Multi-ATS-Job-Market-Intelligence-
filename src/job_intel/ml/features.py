@@ -85,6 +85,7 @@ def prepare_inference_frame(
         clean_title = mask_seniority_keywords(clean_title)
         clean_body = mask_seniority_keywords(clean_body)
 
+    clean_state = normalize_text(us_state).upper() if us_state else ""
     return pd.DataFrame(
         [
             {
@@ -93,13 +94,13 @@ def prepare_inference_frame(
                 "body_input": clean_body,
                 "skills_count": float(skills_count),
                 "desc_word_count": float(len(clean_body.split())),
-                "work_model_clean": work_model or "Missing",
-                "job_level_clean": job_level or "Missing",
-                "employment_type_clean": employment_type or "Missing",
-                "us_state": us_state or "Missing",
-                "country_clean": country or "Missing",
-                "ats_clean": ats_name or "Unknown",
-                "pay_basis_clean": pay_basis or "Unknown",
+                "work_model_clean": (work_model or "").strip() or "Missing",
+                "job_level_clean": (job_level or "").strip() or "Missing",
+                "employment_type_clean": (employment_type or "").strip() or "Missing",
+                "us_state": clean_state or "Missing",
+                "country_clean": (country or "").strip() or "Missing",
+                "ats_clean": (ats_name or "").strip() or "Unknown",
+                "pay_basis_clean": (pay_basis or "").strip() or "Unknown",
             }
         ]
     )

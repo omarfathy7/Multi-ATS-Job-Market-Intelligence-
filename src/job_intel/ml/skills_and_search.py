@@ -484,7 +484,12 @@ class HybridSearchEngine:
         canon_user_skills = canonicalize_skills_list(user_skills or [])
         full_query = f"{query_text} {' '.join(canon_user_skills)}".strip()
         if not full_query:
-            return {"results": [], "skill_gap": [], "matched_salary_summary": None}
+            return {
+                "results": [],
+                "skill_gap": [],
+                "matched_salary_summary": None,
+                "user_skills_canonical": canon_user_skills,
+            }
 
         q_tf = self.vectorizer.transform([full_query])
         q_lsa = (
@@ -497,7 +502,12 @@ class HybridSearchEngine:
             country=country, work_model=work_model, job_level=job_level
         )
         if cand_rows is not None and len(cand_rows) == 0:
-            return {"results": [], "skill_gap": [], "matched_salary_summary": None}
+            return {
+                "results": [],
+                "skill_gap": [],
+                "matched_salary_summary": None,
+                "user_skills_canonical": canon_user_skills,
+            }
 
         tf_sub = self.X_tfidf if cand_rows is None else self.X_tfidf[cand_rows]
         scores_tf = (tf_sub @ q_tf.T).toarray().ravel()

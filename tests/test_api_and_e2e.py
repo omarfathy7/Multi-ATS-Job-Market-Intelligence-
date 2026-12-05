@@ -130,10 +130,15 @@ def test_full_e2e_pipeline_api_and_pages(temp_settings) -> None:
         assert client.get("/api/v1/analytics/overview").status_code == 200
         ov_f = client.get("/api/v1/analytics/overview?country=United+States&work_model=Remote")
         assert ov_f.status_code == 200
-        assert ov_f.json()["filtered"] is True
+        ov_data = ov_f.json()
+        assert ov_data["filtered"] is True
+        assert ov_data["country_distribution"][0]["count"] == ov_data["kpis"]["total_postings"]
+        assert [w["label"] for w in ov_data["work_model_distribution"]] == ["Remote"]
 
         assert client.get("/api/v1/analytics/salaries").status_code == 200
-        assert client.get("/api/v1/analytics/salaries?pay_basis=yearly").status_code == 200
+        sal_f = client.get("/api/v1/analytics/salaries?pay_basis=yearly&job_level=Senior")
+        assert sal_f.status_code == 200
+        assert all(row["level"] == "Senior" for row in sal_f.json()["by_level"])
         sk = client.get("/api/v1/analytics/skills?q=Python")
         assert sk.status_code == 200
         assert len(sk.json()["search_matches"]) >= 1
@@ -143,7 +148,7 @@ def test_full_e2e_pipeline_api_and_pages(temp_settings) -> None:
         assert sr.status_code == 200
         assert sr.json()["total"] > 0
 
-        # Hybrid Semantic Search & Skill Gap
+        # Hybrid Semantic Search & Skill Gap (plus zero-match filtered edge case)
         sim = client.post(
             "/api/v1/search/similar",
             json={"query_text": "Python engineer", "user_skills": ["Python"], "top_k": 5},
@@ -151,13 +156,31 @@ def test_full_e2e_pipeline_api_and_pages(temp_settings) -> None:
         assert sim.status_code == 200
         assert len(sim.json()["results"]) == 5
 
-        # ML Inference + validation error check
+        sim_empty = client.post(
+            "/api/v1/search/similar",
+            json={
+                "query_text": "Python engineer",
+                "user_skills": ["python"],
+                "country": "NoSuchCountry",
+            },
+        )
+        assert sim_empty.status_code == 200
+        assert sim_empty.json()["results"] == []
+        assert sim_empty.json()["user_skills_canonical"] == ["Python"]
+
+        # ML Inference (including lowercase state normalization) + validation error check
         ps = client.post(
             "/api/v1/predict/salary",
             json={"title": "Senior Engineer", "skills": ["Python", "SQL"], "us_state": "TX"},
         )
         assert ps.status_code == 200
         assert ps.json()["predicted_annual_usd"] >= 15000.0
+        ps_lower = client.post(
+            "/api/v1/predict/salary",
+            json={"title": "Senior Engineer", "skills": ["Python", "SQL"], "us_state": "tx"},
+        )
+        assert ps_lower.status_code == 200
+        assert ps_lower.json()["predicted_annual_usd"] == ps.json()["predicted_annual_usd"]
 
         pl = client.post(
             "/api/v1/predict/level",

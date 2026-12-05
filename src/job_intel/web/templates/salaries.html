@@ -52,7 +52,7 @@
 
 <div class="grid-2">
   <div class="panel">
-    <h2>Top US States by Median Annualized USD (n &ge; 50)</h2>
+    <h2>Top US States by Median Annualized USD (<span id="sal-state-min">n &ge; 50</span>)</h2>
     <div class="table-scroll">
       <table>
         <thead>
@@ -110,6 +110,7 @@ async function loadSalaries() {
     }
 
     const byLvl = data.by_level || [];
+    document.getElementById("sal-state-min").textContent = data.filtered ? "n \u2265 20" : "n \u2265 50";
     renderBarChart(
       "chart-sal-level",
       byLvl.map((x) => `${x.level} (n=${fmtInt(x.count)})`),

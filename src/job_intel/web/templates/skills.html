@@ -37,7 +37,7 @@
 <div class="grid-2">
   <div class="panel">
     <h2>Top Demanded Canonical Skills</h2>
-    <p class="panel-sub">After folding 13,865 case/whitespace duplicate variants.</p>
+    <p class="panel-sub" id="sk-demand-sub">Top canonical skills after case &amp; whitespace deduplication.</p>
     <div class="chart-wrap"><canvas id="chart-sk-demand"></canvas></div>
   </div>
   <div class="panel">
@@ -149,6 +149,10 @@ async function loadSkills() {
     }
 
     const topD = (data.top_demand || []).slice(0, 15);
+    if (data.canonical_unique_skills) {
+      document.getElementById("sk-demand-sub").textContent =
+        `Top ${topD.length} out of ${fmtInt(data.canonical_unique_skills)} canonicalized skills (case & whitespace normalized).`;
+    }
     renderBarChart(
       "chart-sk-demand",
       topD.map((x) => x.skill),
